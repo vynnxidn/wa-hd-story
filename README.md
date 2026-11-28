@@ -92,12 +92,24 @@ Pilih:
 ./wa-kg.sh /path/gambar.jpg "Caption opsional"
 ```
 
-### Windows (PowerShell/CMD)
+###  untuk pengguna Windows (PowerShell/CMD) di saranakan 
 ```powershell
-node index.mjs
-node upload.js C:\path\video.mp4 "Caption"
-node upload-kg.js C:\path\gambar.jpg "Caption"
+node index.mjs #kemungkinan akan ada bug kecil 
+node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
+node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
 ```
+di saranakan jalankan "node index.mjs" terlebih dahulu untuk tauatkan aku wa anda 
+lalu upload menggunakan 
+node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
+node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
+
+jika di pakasa menggunakan methode (node index.mjs #kemungkinan akan ada bug kecil  ) di karenakan paket zenity yg mungkin tidak terinstall di windows anda dan pemilih folder file video/gambara tidak akan muncul untuk memilih file gambar/atau video yg ingin anda upload lewat methode node index.mjs, tetapi maish bisa di jalnakan lewat methode 
+node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
+node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
+
+
+
+
 Shell script `.sh` bisa dijalankan via Git Bash/WSL.
 
 ### Hapus Story via riwayat
