@@ -114,7 +114,7 @@ Semua data disimpan di folder project (`wahd-fullfitur`):
 - `history.json` — riwayat Story
 - `temp_media/` — media sementara
 
-Jangan commit folder `auth_info/` dan data `*.json`; hapus sebelum push jika perlu.
+Jangan commit atau ingin repost ke github folder `auth_info/` dan data `*.json`; hapus sebelum push 
 
 ## Troubleshooting
 - `FFmpeg tidak tersedia`: pastikan `ffmpeg`/`ffprobe` ada di PATH (`ffmpeg -version`).
