@@ -61,7 +61,7 @@ winget install Git.Git
 
 ## Setup Project
 ```bash
-git https://github.com/vynnxidn/wa-hd-story.git
+git clone https://github.com/vynnxidn/wa-hd-story.git
 cd wa-hd-story
 npm install
 ```
@@ -98,7 +98,7 @@ node index.mjs #kemungkinan akan ada bug kecil
 node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
 node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
 ```
-### Cara Penggunaan untuk pengguna windows
+### wajib untuk windows
 
 Jalankan `node index.mjs` terlebih dahulu  
 untuk menautkan akun WhatsApp Anda.  
