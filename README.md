@@ -62,7 +62,7 @@ winget install Git.Git
 ## Setup Project
 ```bash
 git https://github.com/vynnxidn/wa-hd-story.git
-cd ke dir tools ini
+cd wa-hd-story
 npm install
 ```
 
