@@ -98,14 +98,14 @@ node index.mjs #kemungkinan akan ada bug kecil
 node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
 node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
 ```
-di saranakan jalankan "node index.mjs" terlebih dahulu untuk tauatkan aku wa anda 
-lalu upload menggunakan 
-node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
-node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
-
-jika di pakasa menggunakan methode (node index.mjs #kemungkinan akan ada bug kecil  ) di karenakan paket zenity yg mungkin tidak terinstall di windows anda dan pemilih folder file video/gambara tidak akan muncul untuk memilih file gambar/atau video yg ingin anda upload lewat methode node index.mjs, tetapi maish bisa di jalnakan lewat methode 
-node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
-node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
+Disarankan untuk menjalankan node index.mjs terlebih dahulu guna menautkan akun WhatsApp Anda. Setelah terhubung, Anda dapat mengunggah media menggunakan perintah berikut:
+• Upload Video:
+node upload.js "C:\path\video.mp4" "Caption"
+• Upload Gambar:
+node upload-kg.js "C:\path\gambar.jpg" "Caption"
+Catatan Penting:
+Jika Anda memaksakan mengunggah file langsung melalui metode node index.mjs, kemungkinan akan terjadi bug kecil. Hal ini disebabkan oleh paket Zenity yang umumnya tidak terpasang secara bawaan di Windows, sehingga jendela pemilih folder/file (file picker) untuk memilih gambar atau video tidak akan muncul.
+Sebagai solusinya, proses unggah tetap dapat berjalan normal menggunakan perintah upload.js dan upload-kg.js di atas.
 
 
 
