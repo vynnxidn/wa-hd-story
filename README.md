@@ -1,4 +1,4 @@
-# WA Story HD Uploader
+# WA Story HD Uploader (wajib di baca)
 
 CLI tools untuk optimasi media (FFmpeg) lalu upload ke WhatsApp Story via Baileys (multi-device), plus manajemen kontak/grup dan riwayat Story.
 
