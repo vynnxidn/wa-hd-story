@@ -98,7 +98,6 @@ node index.mjs #kemungkinan akan ada bug kecil
 node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
 node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
 ```
-```
 di saranakan jalankan "node index.mjs" terlebih dahulu untuk tauatkan aku wa anda 
 lalu upload menggunakan 
 node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
