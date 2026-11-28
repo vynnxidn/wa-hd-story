@@ -98,22 +98,33 @@ node index.mjs #kemungkinan akan ada bug kecil
 node upload.js C:\path\video.mp4 "Caption"  # masih bisa 
 node upload-kg.js C:\path\gambar.jpg "Caption" # masih bisa
 ```
-Jalankan node index.mjs terlebih dahulu
-untuk menautkan akun WhatsApp Anda.
-Setelah terhubung, unggah media
+### Cara Penggunaan untuk pengguna windows
+
+Jalankan `node index.mjs` terlebih dahulu  
+untuk menautkan akun WhatsApp Anda.  
+Setelah terhubung, unggah media  
 menggunakan perintah berikut:
-• Video:
-node upload.js "C:\path\video.mp4" "Caption"
-• Gambar:
-node upload-kg.js "C:\path\gambar.jpg" "Caption"
-Catatan:
-Mengunggah langsung lewat node index.mjs
-berisiko memunculkan bug di Windows.
-Jendela pilih file tidak akan muncul
-karena paket Zenity tidak terpasang.
-Gunakan perintah upload.js
-atau upload-kg.js di atas
-sebagai gantinya.
+
+* **Video:**
+  ```bash
+  node upload.js "C:\path\video.mp4" "Caption"
+  ```
+
+* **Gambar:**
+  ```bash
+  node upload-kg.js "C:\path\gambar.jpg" "Caption"
+  ```
+
+> **Catatan:**  
+> Mengunggah langsung lewat `node index.mjs`  
+> berisiko memunculkan *bug* di Windows.  
+> Jendela pilih file tidak akan muncul  
+> karena paket *Zenity* tidak terpasang.  
+>   
+> Gunakan perintah `upload.js`  
+> atau `upload-kg.js` di atas  
+> sebagai gantinya.
+
 
 
 
