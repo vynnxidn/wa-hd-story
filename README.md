@@ -61,8 +61,8 @@ winget install Git.Git
 
 ## Setup Project
 ```bash
-git clone https://github.com/<username>/<repo>.git
-cd <repo>/wahd-fullfitur
+git https://github.com/vynnxidn/wa-hd-story.git
+cd ke dir tools ini
 npm install
 ```
 
