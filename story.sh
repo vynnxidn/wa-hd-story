@@ -18,54 +18,32 @@ echo "         WhatsApp Story via sesi lokal (Baileys)."
 echo -e "${CYAN}==========================================================${NC}"
 echo ""
 echo "Silahkan pilih menu:"
-echo -e "  ${GREEN}${NC} 01 >> Upload Gambar HD  (Optimasi -> upload-kg.js)"
-echo -e "  ${GREEN}${NC} 02 >> Upload Video HD   (Optimasi -> upload.js)"
+echo -e "  ${GREEN}${NC} 01 >> Upload Gambar HD  (via Browser)"
+echo -e "  ${GREEN}${NC} 02 >> Upload Video HD   (via Browser)"
 echo -e "  ${YELLOW}${NC} 03 >> Hapus Story Aktif (List & Tarik dari WA)"
 echo -e "  ${RED}${NC} 00 >>Keluar"
 echo ""
 read -p "Masukkan pilihan [01/02/03/00]: " PILIHAN
 
-pilih_file_gui() {
-    local TIPE="$1"
-    if command -v zenity &> /dev/null; then
-        if [ "$TIPE" == "gambar" ]; then
-            zenity --file-selection --title="Pilih Gambar untuk WA Story HD" \
-                   --file-filter="File Gambar (jpg, png, webp) | *.jpg *.jpeg *.png *.webp *.JPG *.JPEG *.PNG" 2>/dev/null
-        else
-            zenity --file-selection --title="Pilih Video untuk WA Story HD" \
-                   --file-filter="File Video (mp4, mkv, mov) | *.mp4 *.mkv *.mov *.webm *.MP4 *.MKV *.MOV" 2>/dev/null
-        fi
-    else
-        read -e -p "Masukkan path file $TIPE: " MANUAL_PATH
-        echo "$MANUAL_PATH"
+# Pemilihan file sekarang lewat browser (Web UI), tidak ada dialog file.
+buka_browser() {
+    echo -e "\n${YELLOW}[*] Buka Web UI di browser: http://localhost:3000${NC}"
+    echo -e "    Jalankan dulu: ${CYAN}node index.mjs${NC} (atau ./web.sh) di terminal lain bila server belum jalan."
+    echo -e "    Di Panel 01 Upload Story: pilih file, isi caption, centang grup, klik Upload Story HD."
+    if command -v xdg-open &> /dev/null; then
+        xdg-open "http://localhost:3000" >/dev/null 2>&1 &
     fi
 }
 
 case "$PILIHAN" in
     1|01)
-        echo -e "\n${YELLOW}[*] Membuka jendela pemilih gambar...${NC}"
-        FILE_PATH=$(pilih_file_gui "gambar")
-        if [ -z "$FILE_PATH" ] || [ ! -f "$FILE_PATH" ]; then
-            echo -e "${RED}[!] Batal atau file tidak ditemukan.${NC}"
-            exit 1
-        fi
-        echo -e "${GREEN}[+] File terpilih:${NC} $FILE_PATH"
-        read -p "Apakah ingin kasih caption? (Kosongkan lalu Enter jika tidak): " CAPTION
-        echo -e "\n${CYAN}[*] Memulai proses optimasi & upload Gambar HD...${NC}"
-        bash "$BASE_DIR/wa-kg.sh" "$FILE_PATH" "$CAPTION"
+        echo -e "\n${YELLOW}[*] Upload gambar lewat browser...${NC}"
+        buka_browser
         ;;
         
     2|02)
-        echo -e "\n${YELLOW}[*] Membuka jendela pemilih video...${NC}"
-        FILE_PATH=$(pilih_file_gui "video")
-        if [ -z "$FILE_PATH" ] || [ ! -f "$FILE_PATH" ]; then
-            echo -e "${RED}[!] Batal atau file tidak ditemukan.${NC}"
-            exit 1
-        fi
-        echo -e "${GREEN}[+] File terpilih:${NC} $FILE_PATH"
-        read -p "Apakah ingin kasih caption? (Kosongkan lalu Enter jika tidak): " CAPTION
-        echo -e "\n${CYAN}[*] Memulai proses optimasi & upload Video HD...${NC}"
-        bash "$BASE_DIR/wa-hd.sh" "$FILE_PATH" "$CAPTION"
+        echo -e "\n${YELLOW}[*] Upload video lewat browser...${NC}"
+        buka_browser
         ;;
 
     3|03)

@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.mjs",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node index.mjs",
+    "cli": "node index.mjs",
+    "web": "node web.mjs",
+    "test": "node --check index.mjs && node --check web.mjs && node --check web-server.mjs"
   },
   "keywords": [],
   "type": "commonjs",
@@ -12,7 +15,12 @@
     "@whiskeysockets/baileys": "^7.0.0-rc14",
     "node-cache": "^5.1.2",
     "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0",
     "ws": "^8.23.0"
+  },
+  "allowScripts": {
+    "@whiskeysockets/baileys@7.1.0": true,
+    "protobufjs@7.6.6": true
   }
 }

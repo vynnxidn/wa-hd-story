@@ -13,6 +13,8 @@ import makeWASocket, {
 import pino from 'pino';
 import NodeCache from 'node-cache';
 import qrcode from 'qrcode-terminal';
+import QRCode from 'qrcode';
+import { startWebServer, chooseWebPort, acquireInstanceLock } from './web-server.mjs';
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,6 +46,146 @@ let sock = null;
 let connected = false;
 let reconnecting = false;
 let menuStarted = false;
+let shuttingDown = false;
+let instanceLock = null;
+
+// --- Web UI (ter-bind ke proses ini, satu koneksi WA) ---
+let webHandle = null;
+let currentQRDataURL = null;
+let webSyncingGroups = false;
+function webStatusPayload() {
+  return {
+    connected,
+    user: connected && sock?.user ? { id: sock.user.id, name: sock.user.name || '' } : null,
+    qr: currentQRDataURL,
+    contacts: contacts.size,
+    groups: groups.size,
+    recipients: getStatusRecipients().length,
+    syncingGroups: webSyncingGroups
+  };
+}
+function notifyWebStatus() { webHandle?.notifyStatus(); }
+function webLog(msg) {
+  console.log(msg);
+  webHandle?.log(`[${new Date().toLocaleTimeString('id-ID')}] ${msg}`);
+}
+// Log khusus proses background (mis. sinkronisasi grup otomatis):
+// HANYA ke Panel Log Web UI, tidak mencetak ke terminal — supaya
+// tampilan menu CLI tidak tertimpa teks yang berjalan sendiri.
+function syncLog(msg) {
+  webHandle?.log(`[${new Date().toLocaleTimeString('id-ID')}] ${msg}`);
+}
+let autoGroupSyncDone = false;
+async function startBoundWebUI() {
+  const webDisabledByEnv = process.env.NO_WEB === '1';
+  if (webDisabledByEnv) console.log('[WEB] NO_WEB=1 — Web UI dimatikan.');
+
+  // 1) Port dipilih pengguna lewat CLI (cek sibuk + konfirmasi; kalau maksa
+  //    pakai port sibuk, proses pemiliknya ditanyakan dulu untuk dihentikan).
+  //    Mode non-interaktif: port default + pemberitahuan.
+  let chosenPort = null;
+  if (!webDisabledByEnv) {
+    chosenPort = await chooseWebPort({
+      ask: question => rl.question(question),
+      defaultPort: Number(process.env.WEB_PORT || process.env.PORT || 3000),
+      interactive: !!process.stdin.isTTY
+    });
+  }
+
+  // 2) Kunci satu-instance SESUDAH prompt: kalau user memilih paksa,
+  //    proses lama sudah dihentikan di langkah 1 dan lock-nya lepas.
+  //    Lock tetap diambil walau Web UI mati — yang dijaga sesi WhatsApp-nya.
+  try {
+    instanceLock = acquireInstanceLock(ROOT, chosenPort);
+  } catch (error) {
+    if (error.code === 'INSTANCE_RUNNING') {
+      console.error(`[WEB] ${error.message}`);
+      console.error(`[WEB] Instance lama (PID ${error.existingPid}${error.existingPort ? `, port ${error.existingPort}` : ''}) masih jalan dan memegang sesi WhatsApp.`);
+      console.error('[WEB] Tutup instance lama itu dulu (menu 00 / Ctrl+C di terminalnya), lalu jalankan lagi.');
+      console.error('[WEB] Kalau instance lama itu yang memegang port pilihanmu, kamu bisa memilih opsi PAKSA di prompt port tadi.');
+      process.exit(1);
+    }
+    throw error;
+  }
+
+  if (webDisabledByEnv) return;
+  if (!chosenPort) {
+    console.log('[WEB] Web UI tidak dijalankan (dipilih mati di prompt port). Tetap pakai CLI.');
+    return;
+  }
+
+  try {
+    webHandle = startWebServer({
+      root: ROOT,
+      port: chosenPort,
+      getStatus: webStatusPayload,
+      contacts,
+      groups,
+      getDisplayName,
+      getNumber,
+      loadHistory,
+      uploadFromFile: sendStoryToBroadcast,
+      deleteById: deleteStoryById,
+      refreshGroups: refreshGroupsForWeb,
+      getRecipients: () => getStatusRecipients(),
+      refreshDatabase: refreshDatabaseForWeb,
+      getGroupDetail: getGroupDetailForWeb,
+      // Kalau port pilihan ternyata sibuk dan server pindah port,
+      // langsung bukakan browser ke URL final — jangan sampai user
+      // membuka localhost:<port lama> yang kosong/salah instance.
+      onPortFallback: url => {
+        console.log(`[WEB] Membuka browser ke URL yang benar: ${url}`);
+        openWebUIInBrowser();
+      }
+    });
+    console.log(`[WEB] Buka di browser: ${webHandle.url} (URL final tercetak lagi di log [WEB] setelah listen)`);
+  } catch (error) {
+    console.error('[WEB] Gagal menjalankan Web UI:', error.message);
+  }
+}
+async function refreshGroupsForWeb() {
+  if (!connected || !sock) return { ok: false, error: 'WhatsApp belum terhubung' };
+  if (webSyncingGroups) return { ok: false, error: 'Sinkronisasi sedang berjalan' };
+  webSyncingGroups = true;
+  try {
+    await refreshGroups();
+    notifyWebStatus();
+    return { ok: true, groups: groups.size };
+  } finally { webSyncingGroups = false; }
+}
+// Web: Refresh Database Kontak (menu CLI 16)
+async function refreshDatabaseForWeb() {
+  loadContactDatabase();
+  addMyAccount();
+  if (connected && sock) await refreshGroups();
+  notifyWebStatus();
+  webLog(`Refresh database (web): ${contacts.size} kontak, ${groups.size} grup`);
+  return { ok: true, contacts: contacts.size, groups: groups.size };
+}
+// Web: Group Explorer (menu CLI 09) — dari cache, atau refresh metadata ke WA
+async function getGroupDetailForWeb(id, refresh = false) {
+  let group = groups.get(id) || null;
+  if (!group) return null;
+  if (refresh) {
+    if (!connected || !sock) throw new Error('WhatsApp belum terhubung.');
+    const metadata = await sock.groupMetadata(id);
+    addGroupParticipants(metadata);
+    group = groups.get(id) || group;
+  }
+  return group;
+}
+function openWebUIInBrowser() {
+  const url = webHandle?.url || `http://localhost:${process.env.WEB_PORT || process.env.PORT || 3000}`;
+  console.log(`\n[WEB] Buka browser kamu: ${url}`);
+  try {
+    const opener = process.platform === 'darwin' ? ['open', url]
+      : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]]
+      : ['xdg-open', url];
+    const proc = spawn(opener[0], opener.slice(1), { stdio: 'ignore', detached: true });
+    proc.on('error', () => {});
+    proc.unref();
+  } catch {}
+}
 
 const contacts = new Map();
 const groups = new Map();
@@ -150,37 +292,14 @@ function writeCSV(filename, headers, rows) {
   console.log(`Total baris: ${rows.length}`);
 }
 
+// Export CSV: tidak ada dialog file lagi. Unduhan utama lewat browser
+// (Panel 08 Export Center). Dari CLI, file tetap ditulis ke folder
+// project sebagai salinan, tanpa perlu memilih lokasi.
 async function chooseExportPath(defaultName) {
-  const name = safeFilename(defaultName);
-  const fallback = path.join(ROOT, name);
-
-  try {
-    const zenity = spawn('zenity', [
-      '--file-selection',
-      '--save',
-      '--confirm-overwrite',
-      `--filename=${fallback}`,
-      '--file-filter=CSV | *.csv'
-    ], { stdio: ['ignore', 'pipe', 'ignore'] });
-
-    let result = '';
-
-    for await (const chunk of zenity.stdout) {
-      result += chunk.toString();
-    }
-
-    const code = await new Promise(resolve => {
-      zenity.on('close', resolve);
-      zenity.on('error', () => resolve(1));
-    });
-
-    if (code === 0 && result.trim()) {
-      return result.trim();
-    }
-  } catch {}
-
-  const answer = await ask(`Lokasi file CSV (Enter = ${fallback})`);
-  return answer.trim() || fallback;
+  const fallback = path.join(ROOT, safeFilename(defaultName));
+  console.log(`\n[WEB] Export CSV tersedia di browser: ${webHandle?.url || 'http://localhost:3000'} -> Panel 08 Export Center`);
+  console.log(`[WEB] Salinan CLI disimpan di: ${fallback}`);
+  return fallback;
 }
 
 // ======================================================
@@ -371,7 +490,7 @@ function addGroupParticipants(metadata) {
   saveGroupDatabase();
 }
 
-async function fetchAllParticipatingWithRetry(attempts = 4) {
+async function fetchAllParticipatingWithRetry(attempts = 4, log = syncLog) {
   let lastError;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -388,7 +507,7 @@ async function fetchAllParticipatingWithRetry(attempts = 4) {
 
       const delay = Math.min(30000, 2000 * attempt * attempt);
 
-      console.log(`Rate limit terdeteksi. Menunggu ${Math.round(delay / 1000)} detik sebelum mencoba lagi (${attempt}/${attempts})...`);
+      log(`Rate limit terdeteksi. Menunggu ${Math.round(delay / 1000)} detik sebelum mencoba lagi (${attempt}/${attempts})...`);
 
       await sleep(delay);
     }
@@ -397,19 +516,24 @@ async function fetchAllParticipatingWithRetry(attempts = 4) {
   throw lastError;
 }
 
-async function refreshGroups() {
+// announce=false (default): jalan diam-diam di background — tidak mencetak
+// apa pun ke terminal supaya menu CLI tidak tertimpa. Log tetap masuk ke
+// Panel Log Web UI (syncLog). announce=true hanya untuk sinkronisasi manual
+// yang diminta pengguna (menu CLI 13/16, export, explorer).
+async function refreshGroups({ announce = false } = {}) {
+  const log = announce ? (m) => console.log(m) : syncLog;
   if (!connected || !sock) {
-    console.log('WhatsApp belum terhubung.');
-    return;
+    log('WhatsApp belum terhubung.');
+    return false;
   }
 
-  title('SINKRONISASI GRUP');
+  if (announce) title('SINKRONISASI GRUP');
 
   try {
     // groupFetchAllParticipating sudah mengembalikan metadata lengkap
     // (termasuk participants), jadi tidak perlu memanggil groupMetadata
     // per grup yang memicu rate-overlimit.
-    const result = await fetchAllParticipatingWithRetry();
+    const result = await fetchAllParticipatingWithRetry(4, log);
     const entries = Object.values(result || {});
 
     let totalMembers = 0;
@@ -421,15 +545,24 @@ async function refreshGroups() {
       totalMembers += group.participants?.length || 0;
     }
 
-    console.log(`Grup ditemukan: ${entries.length}`);
-    console.log(`Anggota grup diproses: ${totalMembers}`);
-    console.log(`Database kontak sekarang: ${contacts.size}`);
+    syncLog(`Sinkron grup selesai: ${entries.length} grup, ${totalMembers} anggota diproses, kontak sekarang ${contacts.size}.`);
+    if (announce) {
+      console.log(`Grup ditemukan: ${entries.length}`);
+      console.log(`Anggota grup diproses: ${totalMembers}`);
+      console.log(`Database kontak sekarang: ${contacts.size}`);
+    }
+    notifyWebStatus();
+    return true;
   } catch (error) {
+    syncLog(`Gagal sinkronisasi grup: ${error.message}`);
     console.error('Gagal sinkronisasi grup:', error.message);
 
     if (String(error?.message || '').toLowerCase().includes('rate-overlimit')) {
-      console.log('Tips: tunggu beberapa menit lalu ulangi sinkronisasi. Data grup cache lama tetap bisa dipakai.');
+      const tip = 'Tips: tunggu beberapa menit lalu ulangi sinkronisasi. Data grup cache lama tetap bisa dipakai.';
+      syncLog(tip);
+      console.log(tip);
     }
+    return false;
   }
 }
 
@@ -515,7 +648,7 @@ function registerEvents(socket) {
   });
 
   socket.ev.on('connection.update', update => {
-    handleConnectionUpdate(update);
+    handleConnectionUpdate(update, socket);
   });
 }
 
@@ -526,11 +659,23 @@ function registerEvents(socket) {
 let saveCreds = async () => {};
 
 async function connectWhatsApp() {
-  if (reconnecting) return;
+  if (reconnecting || shuttingDown) return;
 
   reconnecting = true;
 
   try {
+    // Bersihkan soket lama SEBELUM bikin yang baru. Tanpa ini, soket
+    // lama + soket baru sama-sama hidup memakai sesi auth yang sama
+    // -> saling menendang -> connect/reconnect loop di UI & CLI.
+    if (sock) {
+      const oldSock = sock;
+      sock = null;
+      connected = false;
+      try { oldSock.ev.removeAllListeners(); } catch {}
+      try { await oldSock.end(undefined); } catch {}
+      notifyWebStatus();
+    }
+
     fs.mkdirSync(AUTH_DIR, { recursive: true });
 
     const auth = await useMultiFileAuthState(AUTH_DIR);
@@ -572,16 +717,22 @@ async function connectWhatsApp() {
     reconnecting = false;
     console.error('[CONNECTION ERROR]', error.message);
 
-    reconnectTimer = setTimeout(connectWhatsApp, 5000);
+    if (!shuttingDown) reconnectTimer = setTimeout(connectWhatsApp, 5000);
   }
 }
 
-async function handleConnectionUpdate(update) {
+async function handleConnectionUpdate(update, socket) {
+  // Abaikan event dari soket lama yang sudah digantikan soket baru.
+  if (socket && sock !== socket) return;
   const { connection, lastDisconnect, qr } = update;
 
   if (qr) {
     console.log('\nSCAN QR WHATSAPP:');
     qrcode.generate(qr, { small: true });
+    try { currentQRDataURL = await QRCode.toDataURL(qr, { width: 320, margin: 2 }); } catch {}
+    if (socket && sock !== socket) return;
+    console.log(`[WEB] QR juga tampil di ${webHandle?.url || 'http://localhost:3000'}`);
+    notifyWebStatus();
   }
 
   if (connection === 'connecting') {
@@ -591,14 +742,21 @@ async function handleConnectionUpdate(update) {
   if (connection === 'open') {
     connected = true;
     reconnecting = false;
+    currentQRDataURL = null;
 
     console.log('\n[WA] BERHASIL TERHUBUNG!');
     console.log(`Akun: ${sock.user?.id || '-'}`);
+    notifyWebStatus();
 
     addMyAccount();
 
-    // Sinkronisasi grup dilakukan di background.
-    refreshGroups().catch(console.error);
+    // Sinkronisasi grup otomatis di background — diam (tanpa print ke
+    // terminal) dan hanya sekali per proses, supaya tidak menimpa
+    // menu CLI setiap reconnect. Hasilnya masuk Panel Log Web UI.
+    if (!autoGroupSyncDone) {
+      autoGroupSyncDone = true;
+      refreshGroups().catch(() => {});
+    }
 
     if (!menuStarted) {
       menuStarted = true;
@@ -608,6 +766,7 @@ async function handleConnectionUpdate(update) {
 
   if (connection === 'close') {
     connected = false;
+    notifyWebStatus();
 
     const statusCode = lastDisconnect?.error?.output?.statusCode;
 
@@ -618,6 +777,7 @@ async function handleConnectionUpdate(update) {
     }
 
     console.log('\n[WA] Koneksi terputus. Reconnect dalam 5 detik...');
+    if (shuttingDown) return;
 
     clearTimeout(reconnectTimer);
 
@@ -673,6 +833,29 @@ function showHistory() {
   console.log(`\nTotal: ${history.length}`);
 }
 
+// Dipakai Web UI (dan menu CLI di bawah). id boleh `id` riwayat
+// atau timestamp-nya (entry lama dari upload.js belum punya id).
+async function deleteStoryById(id) {
+  if (!connected || !sock) throw new Error('WhatsApp belum terhubung.');
+  const history = loadHistory();
+  const idx = history.findIndex(item => item.id === id || String(item.timestamp) === String(id));
+  if (idx < 0) throw new Error('Riwayat tidak ditemukan.');
+  const selected = history[idx];
+  if (!selected.key) throw new Error('Data key Story tidak tersedia.');
+
+  await sock.sendMessage(
+    'status@broadcast',
+    { delete: selected.key },
+    { statusJidList: getStatusRecipients() }
+  );
+
+  history.splice(idx, 1);
+  writeJSON(HISTORY_FILE, history);
+  webLog(`Permintaan hapus Story terkirim: ${selected.file}`);
+  notifyWebStatus();
+  return selected;
+}
+
 async function deleteStory() {
   title('HAPUS STORY');
 
@@ -698,24 +881,8 @@ async function deleteStory() {
 
   const selected = history[choice - 1];
 
-  if (!selected.key) {
-    console.log('Data key Story tidak tersedia.');
-    return;
-  }
-
-  const statusList = getStatusRecipients();
-
   try {
-    await sock.sendMessage(
-      'status@broadcast',
-      { delete: selected.key },
-      { statusJidList: statusList }
-    );
-
-    // Hapus dari history lokal seperti delete-story.js
-    history.splice(choice - 1, 1);
-    writeJSON(HISTORY_FILE, history);
-
+    await deleteStoryById(selected.id || selected.timestamp);
     console.log('Permintaan penghapusan dikirim.');
     console.log('Catatan: dukungan penghapusan Story bergantung pada protokol.');
   } catch (error) {
@@ -854,116 +1021,33 @@ async function convertVideo(inputFile) {
 // STORY UPLOAD
 // ======================================================
 
-async function selectMentionGroups() {
-  if (!groups.size) await refreshGroups();
-
-  const list = [...groups.values()];
-
-  if (!list.length) {
-    console.log('Tidak ada grup tersedia.');
-    return [];
-  }
-
-  console.log('\nDaftar grup:');
-  list.forEach((group, index) => {
-    console.log(`${index + 1}. ${group.subject} (${group.size})`);
-  });
-
-  const mode = (await ask('Pilih 1 grup atau banyak grup? (1/banyak)')).trim().toLowerCase();
-
-  let selected = [];
-
-  if (mode === '1' || mode === 'satu' || mode === 'one') {
-    const number = Number(await ask('Nomor grup'));
-
-    if (Number.isInteger(number) && number >= 1 && number <= list.length) {
-      selected.push(list[number - 1]);
-    } else {
-      console.log('Pilihan tidak valid.');
-    }
-  } else {
-    const input = await ask('Nomor grup (format 1.3.4.6.7)');
-
-    const numbers = input
-      .split(/[.,\s]+/)
-      .map(value => Number(value.trim()))
-      .filter(value => Number.isInteger(value));
-
-    for (const number of [...new Set(numbers)]) {
-      if (number >= 1 && number <= list.length) {
-        selected.push(list[number - 1]);
-      }
-    }
-
-    if (!selected.length) {
-      console.log('Tidak ada grup valid.');
-    }
-  }
-
-  return selected;
-}
-
-async function chooseMedia(type) {
-  const image = type === 'GAMBAR';
-
-  try {
-    const zenity = spawn('zenity', [
-      '--file-selection',
-      `--title=Pilih ${image ? 'Gambar' : 'Video'} WhatsApp Story`,
-      `--file-filter=${image ? 'Gambar | *.jpg *.jpeg *.png *.webp' : 'Video | *.mp4 *.mov *.mkv *.webm *.m4v'}`
-    ], { stdio: ['ignore', 'pipe', 'ignore'] });
-
-    let result = '';
-
-    for await (const chunk of zenity.stdout) {
-      result += chunk.toString();
-    }
-
-    const code = await new Promise(resolve => {
-      zenity.on('close', resolve);
-      zenity.on('error', () => resolve(1));
-    });
-
-    if (code === 0 && result.trim()) {
-      return result.trim();
-    }
-  } catch {}
-
-  const manual = await ask(`Masukkan path file ${image ? 'gambar' : 'video'}: `);
-  return manual.trim().replace(/^["']|["']$/g, '');
-}
-
+// Pilih file tidak lagi pakai dialog sistem: semua lewat browser.
+// Menu CLI 01/02 mengarahkan ke Panel 01 Upload di Web UI, yang
+// sudah mendukung gambar & video sekaligus (tipe terdeteksi otomatis),
+// caption, dan tag grup. Inti pengiriman tetap sendStoryToBroadcast().
 async function uploadStory(type) {
   title(`UPLOAD STORY ${type}`);
 
   if (!connected || !sock) {
-    console.log('WhatsApp belum terhubung.');
+    console.log('WhatsApp belum terhubung. Scan QR di Panel 03 Web UI dulu.');
     return;
   }
 
-  const filePath = await chooseMedia(type);
+  const url = webHandle?.url || 'http://localhost:3000';
+  console.log('Pemilihan file sekarang lewat browser (tidak ada dialog file di terminal).');
+  console.log(`Buka: ${url}`);
+  console.log(`Di Panel 01 Upload Story: seret/klik file ${type === 'GAMBAR' ? 'gambar' : 'video'} kamu, isi caption, centang grup untuk tag, lalu klik "Upload Story HD".`);
+  console.log('Browser dibuka otomatis…');
+  openWebUIInBrowser();
+  return;
+}
 
-  if (!filePath) {
-    console.log('Pemilihan dibatalkan.');
-    return;
-  }
+// Inti pengiriman story — dipakai Web UI (Panel 01 Upload).
+// filePath: lokasi file di disk; originalName: nama asli buat riwayat.
+async function sendStoryToBroadcast({ filePath, originalName, caption = '', type, groupJids = [] }) {
+  if (!connected || !sock) throw new Error('WhatsApp belum terhubung.');
 
-  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-    console.log('File tidak ditemukan.');
-    return;
-  }
-
-  const caption = await ask('Caption (kosongkan jika tidak ada)');
-
-  const tagAnswer = (await ask('Apakah anda ingin men-tag grup? (y/n)')).trim().toLowerCase();
-
-  let tagGroups = [];
-
-  if (tagAnswer === 'y' || tagAnswer === 'yes' || tagAnswer === 'ya') {
-    tagGroups = await selectMentionGroups();
-  }
-
-  const groupJids = tagGroups.map(group => group.id);
+  const tagGroups = groupJids.map(id => groups.get(id)).filter(Boolean);
 
   const groupParticipants = [];
 
@@ -1002,7 +1086,7 @@ async function uploadStory(type) {
 
   if (!recipients.length) {
     console.log('Tidak ada penerima Story yang valid.');
-    return;
+    throw new Error('Tidak ada penerima Story yang valid.');
   }
 
   console.log(`Penerima ditemukan: ${recipients.length}`);
@@ -1145,14 +1229,14 @@ async function uploadStory(type) {
       }
     }
 
-    saveHistory(type, filePath, caption, sentKey);
-
-    console.log('\nSTORY BERHASIL DIKIRIM!');
-    console.log(`Penerima: ${recipients.length}`);
-    console.log(`Jenis: ${type}`);
+    saveHistory(type, originalName || filePath, caption, sentKey);
+    webLog(`Story terkirim: ${type} ke ${recipients.length} penerima`);
+    notifyWebStatus();
+    return { recipients: recipients.length, sentKey };
 
   } catch (error) {
     console.error('\nUPLOAD GAGAL:', error.message);
+    throw error;
   } finally {
     if (convertedPath && fs.existsSync(convertedPath)) {
       fs.unlinkSync(convertedPath);
@@ -1279,7 +1363,7 @@ async function exploreGroup() {
   let list = [...groups.values()];
 
   if (!list.length) {
-    await refreshGroups();
+    await refreshGroups({ announce: true });
     list = [...groups.values()];
   }
 
@@ -1396,7 +1480,7 @@ async function exportGroups() {
   title('EXPORT SELURUH GRUP');
 
   if (!groups.size) {
-    await refreshGroups();
+    await refreshGroups({ announce: true });
   }
 
   const file = await chooseExportPath('groups.csv');
@@ -1423,7 +1507,7 @@ async function exportAllGroupMembers() {
   const hasParticipants = [...groups.values()].some(group => (group.participants || []).length);
 
   if (!hasParticipants) {
-    await refreshGroups();
+    await refreshGroups({ announce: true });
   } else {
     console.log('Menggunakan cache grup yang sudah ada. Jalankan menu 13 untuk sinkronisasi ulang.');
   }
@@ -1511,8 +1595,8 @@ function showStatusRecipients() {
 function showMenu() {
   title('WHATSAPP STORY & CONTACT MANAGER');
 
-  console.log('01. Upload Story Gambar');
-  console.log('02. Upload Story Video');
+  console.log('01. Upload Story Gambar (via Browser)');
+  console.log('02. Upload Story Video (via Browser)');
   console.log('03. Riwayat Story');
   console.log('04. Coba Hapus Story');
   console.log('05. Daftar Kontak');
@@ -1527,6 +1611,7 @@ function showMenu() {
   console.log('14. Export Penerima Story CSV');
   console.log('15. Export Riwayat Story CSV');
   console.log('16. Refresh Database Kontak');
+  console.log('17. Buka Web UI di Browser');
   console.log('00. Keluar');
   line();
   console.log(`Status: ${connected ? 'TERHUBUNG' : 'TERPUTUS'}`);
@@ -1600,7 +1685,7 @@ async function mainMenu() {
           break;
 
         case '13':
-          await refreshGroups();
+          await refreshGroups({ announce: true });
           break;
 
         case '14':
@@ -1613,15 +1698,20 @@ async function mainMenu() {
 
         case '16':
           loadContactDatabase();
-          await refreshGroups();
+          await refreshGroups({ announce: true });
           addMyAccount();
           console.log(`Database kontak: ${contacts.size}`);
+          break;
+
+        case '17':
+          openWebUIInBrowser();
           break;
 
         case '0':
         case '00':
           console.log('\nProgram ditutup.');
           rl.close();
+          await webHandle?.close().catch(() => {});
           process.exit(0);
 
         default:
@@ -1643,7 +1733,7 @@ console.clear();
 
 console.log(`
 ╔══════════════════════════════════════════════╗
-║      WHATSAPP STORY & CONTACT MANAGER        ║
+║      WHATSAPP STORY & CONTACT MANAGER v2     ║
 ║                  by: oreng                   ║
 ╚══════════════════════════════════════════════╝
 `);
@@ -1662,14 +1752,26 @@ for (const group of cachedGroups) {
   }
 }
 
+// Web UI ter-bind ke proses ini (satu koneksi WhatsApp bersama CLI).
+// Port dipilih pengguna di prompt CLI (atau default di mode non-interaktif).
+// Matikan dengan NO_WEB=1, set port default dengan WEB_PORT=8080.
+await startBoundWebUI();
+
 await connectWhatsApp();
 
-process.on('SIGINT', () => {
+async function shutdownApp() {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.log('\nMenutup aplikasi...');
   clearTimeout(reconnectTimer);
-  rl.close();
+  try { rl.close(); } catch {}
+  try { sock?.ev.removeAllListeners(); await sock?.end(undefined); } catch {}
+  await webHandle?.close().catch(() => {});
+  try { instanceLock?.release(); } catch {}
   process.exit(0);
-});
+}
+process.on('SIGINT', shutdownApp);
+process.on('SIGTERM', shutdownApp);
 
 process.on('uncaughtException', error => {
   console.error('[UNCAUGHT]', error);
