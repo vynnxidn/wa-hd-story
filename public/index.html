@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WA HD Story — Upload HD</title>
+  <style>
+  /* Brutalism sederhana: border hitam 3px, shadow keras, siku, satu aksen kuning. */
+  :root{
+    --bg:#f2f0e9; --paper:#fff; --ink:#111; --accent:#ffde59;
+    --muted:#555; --ok:#0a7a42; --bad:#c81e1e; --warn:#8a6d00; --danger:#ff7b7b;
+  }
+  *{box-sizing:border-box;border-radius:0 !important}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+  header.topbar{position:sticky;top:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 20px;background:var(--bg);border-bottom:4px solid var(--ink)}
+  h1{margin:0;font-size:28px;letter-spacing:-.5px;text-transform:uppercase}
+  .sub{font-size:12px;margin-top:5px;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+  .top-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .tag{display:inline-block;background:var(--accent);border:2px solid var(--ink);padding:2px 8px;font-size:11px;vertical-align:middle}
+  .status-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:3px solid var(--ink);background:#fff;font-weight:700;font-size:12px;text-transform:uppercase;box-shadow:4px 4px 0 var(--ink);cursor:pointer}
+  .dot{width:12px;height:12px;background:#ff5252;border:2px solid var(--ink);flex:none}
+  .dot.ok{background:#35d07f}
+  .btn{background:var(--accent);color:var(--ink);border:3px solid var(--ink);padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;box-shadow:4px 4px 0 var(--ink);text-transform:uppercase;font-size:12px}
+  .btn:hover{background:var(--ink);color:var(--accent)}
+  .btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+  .btn:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
+  .btn.alt{background:#fff;color:var(--ink)}
+  .btn.alt:hover{background:var(--ink);color:var(--accent)}
+  .btn.danger{background:var(--danger);color:var(--ink)}
+  .btn.small{padding:7px 10px;font-size:11px}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 16px 48px}
+  .panel{background:var(--paper);border:3px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:20px;min-width:0}
+  .panel h2{margin:0 0 16px;font-size:18px;text-transform:uppercase;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;display:block;margin:14px 0 6px}
+  input[type="text"],textarea,select{width:100%;background:#fff;color:var(--ink);border:3px solid var(--ink);padding:11px;font:inherit}
+  textarea{min-height:80px;resize:vertical}
+  .muted{color:var(--muted);font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .right{margin-left:auto}
+  .oktxt{color:var(--ok);font-weight:700}.badtxt{color:var(--bad);font-weight:700}.warntxt{color:var(--warn);font-weight:700}
+
+  /* --- Upload utama (paling gede di tengah) --- */
+  .upload-main h2{font-size:24px;border-bottom:3px solid var(--ink);padding-bottom:12px}
+  .type-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:4px 0 6px}
+  .type-row label{margin:0;border:3px solid var(--ink);background:#fff;padding:14px;font-size:14px;display:flex;gap:10px;align-items:center;cursor:pointer}
+  .type-row label:has(input:checked){background:var(--accent);box-shadow:5px 5px 0 var(--ink)}
+  .type-row input[type="radio"]{width:18px;height:18px;accent-color:var(--ink);flex:none}
+  .drop{border:3px dashed var(--ink);background:#fff;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:32px 20px;text-align:center;cursor:pointer}
+  .drop:hover,.drop.drag{background:var(--accent)}
+  .drop .drop-big{font-size:28px;font-weight:700;text-transform:uppercase;line-height:1.2;word-break:break-word}
+  .drop .drop-small{font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+  .progress{height:20px;background:#fff;border:3px solid var(--ink);margin-top:14px}
+  .bar{height:100%;width:0;background:var(--ink);transition:width .15s}
+  /* Upload di kiri (lebih gede), Tag Grup di kanan — sebelahan, bukan di bawah. */
+  .upload-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:22px;align-items:start}
+  .upload-left{min-width:0}
+  .upload-left>label:first-child{margin-top:0}
+  .group-pick{border:3px solid var(--ink);padding:14px;background:var(--bg);align-self:start}
+  .group-pick .list{height:300px;max-height:300px}
+  .footer-note{margin:18px 2px 0;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+
+  /* --- Slide dashboard (drawer kanan, bisa hide/show) --- */
+  .overlay{position:fixed;inset:0;background:rgba(17,17,17,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}
+  body.panel-open .overlay{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100dvh;width:min(620px,100vw);background:var(--bg);border-left:4px solid var(--ink);z-index:50;display:flex;flex-direction:column;transform:translateX(105%);visibility:hidden;transition:transform .28s ease,visibility 0s .28s}
+  body.panel-open .drawer{transform:translateX(0);visibility:visible;transition:transform .28s ease}
+  .drawer-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;border-bottom:4px solid var(--ink);background:var(--accent);flex:none}
+  .drawer-head b{font-size:19px;text-transform:uppercase}
+  .drawer-body{overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:18px}
+  .drawer .panel{box-shadow:6px 6px 0 var(--ink);padding:16px}
+  .drawer .panel h2{font-size:15px}
+  .drawer table{min-width:480px}
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:7px 12px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
+  .kv div:nth-child(odd){color:var(--muted);text-transform:uppercase;font-size:11px}
+  .qr{background:#fff;padding:10px;display:inline-block;border:3px solid var(--ink)}
+  .qr img{display:block;width:220px;height:220px;image-rendering:pixelated}
+  .list{max-height:320px;overflow:auto;border:3px solid var(--ink);background:#fff}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{position:sticky;top:0;background:var(--ink);color:#fff;padding:9px;text-align:left;text-transform:uppercase;font-size:11px;z-index:1}
+  td{padding:9px;border-bottom:1px solid #ddd;vertical-align:top;word-break:break-word}
+  tr:hover td{background:#fff3b0}
+  .log{height:260px;overflow:auto;background:var(--ink);color:#f2f0e9;border:3px solid var(--ink);padding:12px;font-size:12px;white-space:pre-wrap;line-height:1.5;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .notice{padding:12px;border:3px solid var(--ink);background:#fff;font-size:13px}
+  @media (max-width:860px){
+    .upload-grid{grid-template-columns:1fr}
+    .group-pick{align-self:auto}
+  }
+  @media (max-width:640px){
+    h1{font-size:21px}
+    .type-row{grid-template-columns:1fr}
+    .drop{min-height:230px}
+    .drop .drop-big{font-size:21px}
+    .panel{padding:16px;box-shadow:5px 5px 0 var(--ink)}
+    .upload-main h2{font-size:20px}
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>WA HD Story <span class="tag">WEB UI</span></h1>
+      <div class="sub">Upload story gambar/video HD · localhost only · semua aksi lewat browser</div>
+    </div>
+    <div class="top-actions">
+      <span class="status-pill" id="miniStatus" title="Buka panel dashboard"><span id="dotMini" class="dot"></span><span id="connTextMini">Memuat...</span></span>
+      <button class="btn" id="btnPanel" aria-expanded="false" aria-controls="dashboardPanel">&#9776; Panel Dashboard</button>
+    </div>
+  </header>
+
+  <div class="overlay" id="panelOverlay"></div>
+
+  <aside class="drawer" id="dashboardPanel" aria-hidden="true">
+    <div class="drawer-head">
+      <b>Panel Dashboard</b>
+      <button class="btn alt small" id="btnClosePanel">Tutup &#10005;</button>
+    </div>
+    <div class="drawer-body">
+
+      <section class="panel" id="panel-status">
+        <h2>03 Koneksi <span class="tag">STATUS</span></h2>
+        <div class="row" style="margin-bottom:10px">
+          <span class="status-pill" style="cursor:default"><span id="dot" class="dot"></span><span id="connText">Memuat...</span></span>
+          <button class="btn alt small right" id="btnRefreshStatus">Refresh</button>
+        </div>
+        <div class="kv">
+          <div>User</div><div id="stUser">-</div>
+          <div>Nomor/JID</div><div id="stJid">-</div>
+          <div>Kontak</div><div id="stContacts">0</div>
+          <div>Grup</div><div id="stGroups">0</div>
+          <div>Penerima Story</div><div id="stRecipients">0</div>
+          <div>Sinkron Grup</div><div id="stSync">-</div>
+        </div>
+        <div style="margin-top:14px">
+          <div class="muted" style="margin-bottom:6px">QR LOGIN (SCAN BILA BELUM TERHUBUNG)</div>
+          <div id="qrBox" class="qr" style="display:none"><img id="qrImg" alt="QR WhatsApp" /></div>
+          <div id="qrEmpty" class="notice">QR akan muncul di sini saat dibutuhkan. Jika sudah terhubung, QR disembunyikan.</div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-groups">
+        <h2>02 Daftar Grup <span class="tag">GROUP EXPLORER</span></h2>
+        <div class="row" style="margin-bottom:8px">
+          <input type="text" id="groupSearch" placeholder="Cari grup..." style="max-width:300px" />
+          <button class="btn alt small" id="btnSyncGroups">Sinkronisasi Grup</button>
+          <span id="groupMsg" class="muted"></span>
+        </div>
+        <div class="list" style="max-height:300px">
+          <table>
+            <thead><tr><th>Nama Grup</th><th>Anggota</th><th>ID</th></tr></thead>
+            <tbody id="groupsBody"><tr><td colspan="3" class="muted">Belum dimuat.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="notice" id="groupDetailBox" style="margin-top:12px">
+          <b>Group Explorer</b><br/><span class="muted">Klik salah satu grup untuk lihat detail &amp; anggota. Bisa refresh dari WhatsApp dan export CSV per-grup.</span>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn alt small" id="btnRefreshGroup" disabled>Refresh Detail dari WA</button>
+          <button class="btn alt small" id="btnExportGroupMembers" disabled>Export Anggota CSV</button>
+          <button class="btn alt small" id="btnExportGroupInfo" disabled>Export Info CSV</button>
+        </div>
+        <div class="list" style="max-height:220px;margin-top:8px">
+          <table>
+            <thead><tr><th>Nama</th><th>Nomor</th><th>Role</th></tr></thead>
+            <tbody id="groupMembersBody"><tr><td colspan="3" class="muted">Pilih grup.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-logs">
+        <h2>04 Log Server <span class="tag">LIVE</span></h2>
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn alt small" id="btnClearLog">Bersihkan</button>
+          <span class="muted">Log real-time via SSE.</span>
+        </div>
+        <div id="log" class="log"></div>
+      </section>
+
+      <section class="panel" id="panel-history">
+        <h2>05 Riwayat Story <span class="tag">RIWAYAT / HAPUS</span></h2>
+        <div class="row" style="margin-bottom:8px">
+          <button class="btn alt small" id="btnReloadHistory">Muat Riwayat</button>
+          <a class="btn alt small" href="/api/export/history.csv" target="_blank">Export Riwayat CSV</a>
+          <span id="historyMsg" class="muted"></span>
+        </div>
+        <div class="list" style="max-height:280px">
+          <table>
+            <thead><tr><th>Waktu</th><th>Jenis</th><th>File</th><th>Caption</th><th>ID</th><th>Aksi</th></tr></thead>
+            <tbody id="historyBody"><tr><td colspan="6" class="muted">Belum dimuat.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-contacts">
+        <h2>06 Database Kontak <span class="tag">CARI / EXPORT</span></h2>
+        <div class="row" style="margin-bottom:8px">
+          <input type="text" id="contactSearch" placeholder="Cari nama/nomor/JID..." style="max-width:280px" />
+          <button class="btn alt small" id="btnSearchContacts">Cari</button>
+          <button class="btn alt small" id="btnRefreshDb">Refresh Database</button>
+          <a class="btn alt small" href="/api/export/contacts.csv" target="_blank">Export CSV</a>
+        </div>
+        <div class="muted" id="contactsMeta" style="margin-bottom:6px">-</div>
+        <div class="list" style="max-height:300px">
+          <table>
+            <thead><tr><th>Nama</th><th>Nomor</th><th>JID</th></tr></thead>
+            <tbody id="contactsBody"><tr><td colspan="3" class="muted">Belum dimuat.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="row" style="margin-top:8px"><button class="btn alt small" id="btnMoreContacts">Muat Lagi</button></div>
+      </section>
+
+      <section class="panel" id="panel-recipients">
+        <h2>07 Penerima Story <span class="tag">RECIPIENTS</span></h2>
+        <div class="row" style="margin-bottom:8px">
+          <input type="text" id="recipientSearch" placeholder="Cari penerima..." style="max-width:280px" />
+          <button class="btn alt small" id="btnLoadRecipients">Muat</button>
+          <a class="btn alt small" href="/api/export/recipients.csv" target="_blank">Export CSV</a>
+        </div>
+        <div class="muted" id="recipientsMeta" style="margin-bottom:6px">-</div>
+        <div class="list" style="max-height:300px">
+          <table>
+            <thead><tr><th>Nama</th><th>Nomor</th><th>JID</th></tr></thead>
+            <tbody id="recipientsBody"><tr><td colspan="3" class="muted">Belum dimuat.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-export">
+        <h2>08 Export Center <span class="tag">CSV DOWNLOAD</span></h2>
+        <div class="notice" style="margin-bottom:10px">Semua export diunduh langsung oleh browser ke folder <b>Downloads</b> (tanpa dialog path manual). Ini padanan menu CLI 07/10/11/14/15/16.</div>
+        <div class="row">
+          <a class="btn alt small" href="/api/export/contacts.csv" target="_blank">07 Kontak CSV</a>
+          <a class="btn alt small" href="/api/export/groups.csv" target="_blank">10 Semua Grup CSV</a>
+          <a class="btn alt small" href="/api/export/all-group-members.csv" target="_blank">11 Semua Anggota Grup CSV</a>
+          <a class="btn alt small" href="/api/export/recipients.csv" target="_blank">14 Penerima Story CSV</a>
+          <a class="btn alt small" href="/api/export/history.csv" target="_blank">15 Riwayat Story CSV</a>
+          <button class="btn small" id="btnRefreshDb2">16 Refresh Database Kontak</button>
+          <button class="btn alt small" id="btnSyncGroups2">13 Sinkronisasi Grup</button>
+        </div>
+        <div id="exportMsg" class="muted" style="margin-top:8px"></div>
+      </section>
+
+    </div>
+  </aside>
+
+  <main class="wrap">
+    <section class="panel upload-main" id="panel-upload">
+      <h2>01 Upload Story <span class="tag">GAMBAR / VIDEO HD</span></h2>
+
+      <div class="upload-grid">
+      <div class="upload-left">
+      <label>Jenis media</label>
+      <div class="type-row">
+        <label><input type="radio" name="stype" value="GAMBAR" checked /> Gambar</label>
+        <label><input type="radio" name="stype" value="VIDEO" /> Video (konversi HD 1080&times;1920)</label>
+      </div>
+
+      <label>File &mdash; klik atau tarik ke sini</label>
+      <div id="drop" class="drop">
+        <span class="drop-big" id="dropBig">Tarik file ke sini<br />atau klik untuk memilih</span>
+        <span class="drop-small">JPG / PNG / WEBP / VIDEO &middot; tanpa dialog path manual</span>
+        <input id="fileInput" type="file" style="display:none" accept="image/jpeg,image/png,image/webp,video/*" />
+      </div>
+      <div id="fileInfo" class="muted" style="margin-top:8px">Belum ada file dipilih.</div>
+
+      <label>Caption (opsional)</label>
+      <textarea id="caption" placeholder="Tulis caption story..."></textarea>
+
+      <div class="row" style="margin-top:16px">
+        <button class="btn" id="btnUpload" style="font-size:15px;padding:14px 24px">Kirim Story</button>
+        <span id="uploadMsg" class="muted"></span>
+      </div>
+      <div class="progress"><div id="bar" class="bar"></div></div>
+      </div><!-- /.upload-left -->
+
+      <div class="group-pick">
+        <div class="row">
+          <b style="text-transform:uppercase;font-size:13px">Tag Grup (opsional, bisa banyak)</b>
+          <button class="btn alt small right" id="btnReloadGroupsForUpload">Muat Grup</button>
+        </div>
+        <input type="text" id="groupFilter" placeholder="Filter grup..." style="margin-top:10px" />
+        <div class="list" style="margin-top:10px">
+          <table>
+            <thead><tr><th style="width:36px">#</th><th>Nama Grup</th><th>Anggota</th></tr></thead>
+            <tbody id="groupPickBody"><tr><td colspan="3" class="muted">Memuat grup...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="muted" style="margin-top:8px">Grup yang dicentang akan di-tag/mention saat story dikirim.</div>
+      </div>
+      </div><!-- /.upload-grid -->
+    </section>
+
+    <div class="footer-note">WA HD Story v2 &middot; Web UI lokal (127.0.0.1) &middot; panel dashboard bisa dibuka/ditutup dari tombol di atas &middot; gunakan dengan akun WhatsApp milik sendiri.</div>
+  </main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const logEl = $('log');
+  let groupsCache = [];
+  let selectedGroupId = null;
+  let contactsOffset = 0;
+  let contactsQuery = '';
+  let lastStatus = null;
+
+  function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function fmtDate(ts){ if(!ts) return '-'; const d=new Date(ts); return isNaN(d)?String(ts):d.toLocaleString('id-ID'); }
+  function addLog(line){
+    const atBottom = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 30;
+    logEl.textContent += line + "\n";
+    if (logEl.textContent.length > 200000) logEl.textContent = logEl.textContent.slice(-150000);
+    if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+  }
+  function setMsg(id, msg, cls='muted'){ const el=$(id); el.className=cls; el.textContent=msg; }
+
+  async function api(path, opts={}){
+    const res = await fetch(path, { ...opts, headers: { ...(opts.headers||{}) } });
+    const text = await res.text();
+    let data; try { data = JSON.parse(text); } catch { data = { ok:false, error: text || res.statusText }; }
+    if (!res.ok || data.ok === false) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
+  }
+
+  function renderStatus(s){
+    lastStatus = s;
+    $('dot').className = 'dot' + (s.connected ? ' ok' : '');
+    $('connText').textContent = s.connected ? 'TERHUBUNG' : 'BELUM TERHUBUNG';
+    const miniDot = $('dotMini'); if (miniDot) miniDot.className = 'dot' + (s.connected ? ' ok' : '');
+    const miniText = $('connTextMini'); if (miniText) miniText.textContent = s.connected ? 'Terhubung' : 'Belum terhubung';
+    $('stUser').textContent = s.user?.name || '-';
+    $('stJid').textContent = s.user?.id || '-';
+    $('stContacts').textContent = s.contacts ?? 0;
+    $('stGroups').textContent = s.groups ?? 0;
+    $('stRecipients').textContent = s.recipients ?? 0;
+    $('stSync').textContent = s.syncingGroups ? 'sedang berjalan...' : 'idle';
+    if (s.qr && !s.connected) {
+      $('qrImg').src = s.qr;
+      $('qrBox').style.display = 'inline-block';
+      $('qrEmpty').style.display = 'none';
+    } else {
+      $('qrBox').style.display = 'none';
+      $('qrEmpty').style.display = 'block';
+      $('qrEmpty').innerHTML = s.connected
+        ? '<span class="oktxt">WhatsApp terhubung.</span> QR tidak diperlukan.'
+        : 'QR akan muncul di sini saat dibutuhkan. Jika belum muncul, tunggu beberapa detik atau cek terminal.';
+    }
+  }
+
+  async function loadStatus(){
+    try { renderStatus(await api('/api/status')); } catch(e){ addLog('[UI] Gagal ambil status: ' + e.message); }
+  }
+
+  // --- Groups ---
+  function renderGroupPick(list){
+    const q = $('groupFilter').value.toLowerCase().trim();
+    const filtered = list.filter(g => !q || (g.subject||'').toLowerCase().includes(q) || (g.id||'').includes(q));
+    const body = $('groupPickBody');
+    if (!filtered.length) { body.innerHTML = '<tr><td colspan="3" class="muted">Tidak ada grup.</td></tr>'; return; }
+    body.innerHTML = filtered.map(g => `
+      <tr>
+        <td><input type="checkbox" class="gpick" value="${esc(g.id)}"></td>
+        <td>${esc(g.subject || '(tanpa nama)')}</td>
+        <td>${esc(g.size ?? '-')}</td>
+      </tr>`).join('');
+  }
+  function renderGroupsTable(list){
+    const q = $('groupSearch').value.toLowerCase().trim();
+    const filtered = list.filter(g => !q || (g.subject||'').toLowerCase().includes(q) || (g.id||'').includes(q));
+    const body = $('groupsBody');
+    if (!filtered.length) { body.innerHTML = '<tr><td colspan="3" class="muted">Tidak ada grup.</td></tr>'; return; }
+    body.innerHTML = filtered.map(g => `
+      <tr class="grow" data-id="${esc(g.id)}" style="cursor:pointer">
+        <td><b>${esc(g.subject || '(tanpa nama)')}</b></td>
+        <td>${esc(g.size ?? '-')}</td>
+        <td class="muted">${esc(g.id)}</td>
+      </tr>`).join('');
+    body.querySelectorAll('.grow').forEach(tr => tr.addEventListener('click', () => selectGroup(tr.dataset.id)));
+  }
+
+  async function loadGroups(){
+    setMsg('groupMsg','Memuat grup...');
+    try {
+      const data = await api('/api/groups');
+      groupsCache = data.groups || [];
+      renderGroupsTable(groupsCache);
+      renderGroupPick(groupsCache);
+      setMsg('groupMsg', `Total ${groupsCache.length} grup.`, 'muted');
+    } catch(e) { setMsg('groupMsg', 'Gagal: ' + e.message, 'badtxt'); }
+  }
+
+  async function selectGroup(id, refresh=false){
+    selectedGroupId = id;
+    $('btnRefreshGroup').disabled = !id;
+    $('btnExportGroupMembers').disabled = !id;
+    $('btnExportGroupInfo').disabled = !id;
+    if (!id) return;
+    $('groupDetailBox').innerHTML = '<span class="muted">Memuat detail grup...</span>';
+    $('groupMembersBody').innerHTML = '<tr><td colspan="3" class="muted">Memuat...</td></tr>';
+    try {
+      const path = '/api/groups/' + encodeURIComponent(id) + (refresh ? '/refresh' : '');
+      const data = refresh ? await api(path, {method:'POST'}) : await api(path);
+      const g = data.group;
+      $('groupDetailBox').innerHTML = `
+        <b>${esc(g.subject || '-')}</b><br/>
+        <span class="muted">ID:</span> ${esc(g.id)}<br/>
+        <span class="muted">Owner:</span> ${esc(g.owner || '-')}<br/>
+        <span class="muted">Anggota:</span> ${esc(g.size ?? (g.participants||[]).length)}<br/>
+        <span class="muted">Deskripsi:</span> ${esc((g.desc||'-').slice(0,200))}
+      `;
+      const members = g.participants || [];
+      $('groupMembersBody').innerHTML = members.length ? members.map(m => `
+        <tr><td>${esc(m.name || '-')}</td><td>${esc(m.number || '-')}</td><td>${esc(m.role || 'member')}</td></tr>
+      `).join('') : '<tr><td colspan="3" class="muted">Tidak ada data anggota. Coba "Refresh Detail dari WA".</td></tr>';
+    } catch(e) {
+      $('groupDetailBox').innerHTML = '<span class="badtxt">Gagal memuat grup: '+esc(e.message)+'</span>';
+      $('groupMembersBody').innerHTML = '<tr><td colspan="3" class="muted">-</td></tr>';
+    }
+  }
+
+  async function syncGroups(){
+    setMsg('groupMsg','Sinkronisasi grup...','warntxt');
+    try {
+      const r = await api('/api/sync-groups', {method:'POST'});
+      setMsg('groupMsg', `Sinkron selesai. Grup: ${r.groups ?? 'ok'}.`, 'oktxt');
+      await loadGroups();
+      await loadStatus();
+    } catch(e) { setMsg('groupMsg', 'Gagal: ' + e.message, 'badtxt'); }
+  }
+
+  // --- Upload ---
+  const drop = $('drop');
+  const fileInput = $('fileInput');
+  let selectedFile = null;
+  function setSelectedFile(f){
+    selectedFile = f || null;
+    const dbEl = $('dropBig'); if (dbEl) dbEl.innerHTML = f ? esc(f.name) : 'Tarik file ke sini<br>atau klik untuk memilih';
+    $('fileInfo').textContent = f ? `Dipilih: ${f.name} (${(f.size/1024/1024).toFixed(2)} MB, ${f.type || 'unknown'})` : 'Belum ada file dipilih.';
+  }
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('drag'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag'); if (e.dataTransfer.files[0]) setSelectedFile(e.dataTransfer.files[0]); });
+  fileInput.addEventListener('change', () => setSelectedFile(fileInput.files[0]));
+
+  async function uploadStory(){
+    const f = selectedFile || fileInput.files[0];
+    if (!f) return setMsg('uploadMsg','Pilih file dulu.','badtxt');
+    const type = document.querySelector('input[name="stype"]:checked')?.value || 'GAMBAR';
+    const caption = $('caption').value || '';
+    const groupJids = [...document.querySelectorAll('.gpick:checked')].map(x => x.value);
+    setMsg('uploadMsg','Mengunggah... (video bisa lama karena konversi FFmpeg)','warntxt');
+    $('bar').style.width = '30%';
+    try {
+      const res = await fetch('/api/upload', {
+        method:'POST',
+        headers:{
+          'x-filename': encodeURIComponent(f.name),
+          'x-filetype': f.type || '',
+          'x-story-type': type,
+          'x-caption': encodeURIComponent(caption),
+          'x-group-jids': encodeURIComponent(JSON.stringify(groupJids))
+        },
+        body: f
+      });
+      $('bar').style.width = '80%';
+      const data = await res.json();
+      if (!res.ok || data.ok === false) throw new Error(data.error || 'Upload gagal');
+      $('bar').style.width = '100%';
+      setMsg('uploadMsg', `Berhasil! Jenis=${data.type} penerima=${data.recipients} file=${data.file}`, 'oktxt');
+      addLog(`[UI] Upload sukses: ${data.file} (${data.type}) penerima=${data.recipients}`);
+      $('caption').value = '';
+      setSelectedFile(null); fileInput.value = '';
+      await loadHistory();
+      await loadStatus();
+      setTimeout(()=> $('bar').style.width='0%', 1200);
+    } catch(e) {
+      $('bar').style.width = '0%';
+      setMsg('uploadMsg','Gagal: ' + e.message,'badtxt');
+      addLog('[UI] Upload gagal: ' + e.message);
+    }
+  }
+
+  // --- History ---
+  async function loadHistory(){
+    setMsg('historyMsg','Memuat riwayat...');
+    try {
+      const data = await api('/api/history');
+      const items = data.history || [];
+      const body = $('historyBody');
+      if (!items.length) { body.innerHTML = '<tr><td colspan="6" class="muted">Belum ada riwayat.</td></tr>'; setMsg('historyMsg','0 item.'); return; }
+      body.innerHTML = items.map(h => `
+        <tr>
+          <td>${esc(h.date || fmtDate(h.timestamp))}</td>
+          <td>${esc(h.type || '-')}</td>
+          <td>${esc(h.file || '-')}</td>
+          <td>${esc((h.caption||'').slice(0,80))}</td>
+          <td class="muted">${esc(h.id || h.timestamp || '-')}</td>
+          <td><button class="btn danger small" data-del="${esc(h.id || h.timestamp)}">Hapus</button></td>
+        </tr>`).join('');
+      body.querySelectorAll('[data-del]').forEach(btn => btn.addEventListener('click', () => deleteStory(btn.dataset.del)));
+      setMsg('historyMsg', `${items.length} item.`, 'muted');
+    } catch(e) { setMsg('historyMsg','Gagal: '+e.message,'badtxt'); }
+  }
+
+  async function deleteStory(id){
+    if (!confirm('Hapus story ini dari status WhatsApp?')) return;
+    setMsg('historyMsg','Menghapus...','warntxt');
+    try {
+      await api('/api/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})});
+      addLog('[UI] Hapus story diminta: ' + id);
+      await loadHistory();
+    } catch(e) { setMsg('historyMsg','Gagal hapus: '+e.message,'badtxt'); }
+  }
+
+  // --- Contacts ---
+  async function loadContacts(reset=false){
+    if (reset) { contactsOffset = 0; $('contactsBody').innerHTML=''; }
+    contactsQuery = $('contactSearch').value.trim();
+    try {
+      const data = await api(`/api/contacts?q=${encodeURIComponent(contactsQuery)}&limit=100&offset=${contactsOffset}`);
+      const items = data.contacts || [];
+      const body = $('contactsBody');
+      if (reset) body.innerHTML = '';
+      if (!items.length && contactsOffset === 0) body.innerHTML = '<tr><td colspan="3" class="muted">Tidak ada kontak.</td></tr>';
+      else body.insertAdjacentHTML('beforeend', items.map(c => `
+        <tr><td>${esc(c.name||'-')}</td><td>${esc(c.number||'-')}</td><td class="muted">${esc(c.jid||'-')}</td></tr>
+      `).join(''));
+      contactsOffset += items.length;
+      $('contactsMeta').textContent = `Ditampilkan ${Math.min(contactsOffset, data.total)} dari ${data.total} hasil (total DB: ${data.all}).`;
+    } catch(e) { $('contactsMeta').innerHTML = '<span class="badtxt">Gagal: '+esc(e.message)+'</span>'; }
+  }
+
+  // --- Recipients ---
+  async function loadRecipients(){
+    const q = $('recipientSearch').value.trim();
+    try {
+      const data = await api(`/api/recipients?q=${encodeURIComponent(q)}&limit=1000&offset=0`);
+      const items = data.recipients || [];
+      $('recipientsMeta').textContent = `Total penerima: ${data.total}`;
+      $('recipientsBody').innerHTML = items.length ? items.map(r => `
+        <tr><td>${esc(r.name||'-')}</td><td>${esc(r.number||'-')}</td><td class="muted">${esc(r.jid||'-')}</td></tr>
+      `).join('') : '<tr><td colspan="3" class="muted">Tidak ada penerima. Pastikan sudah terhubung & kontak tersinkron.</td></tr>';
+    } catch(e) { $('recipientsMeta').innerHTML = '<span class="badtxt">Gagal: '+esc(e.message)+'</span>'; }
+  }
+
+  async function refreshDatabase(){
+    setMsg('exportMsg','Refresh database...','warntxt');
+    try {
+      const r = await api('/api/refresh-database', {method:'POST'});
+      setMsg('exportMsg', `Refresh selesai. Kontak: ${r.contacts ?? '-'}, Grup: ${r.groups ?? '-'}.`, 'oktxt');
+      await loadStatus(); await loadGroups(); await loadContacts(true); await loadRecipients();
+    } catch(e) { setMsg('exportMsg','Gagal: '+e.message,'badtxt'); }
+  }
+
+  // --- SSE ---
+  function connectSSE(){
+    const es = new EventSource('/api/events');
+    es.addEventListener('status', ev => { try { renderStatus(JSON.parse(ev.data)); } catch {} });
+    es.addEventListener('log', ev => { try { const d = JSON.parse(ev.data); addLog(d.line || ''); } catch {} });
+    es.onerror = () => { /* browser auto-reconnect */ };
+  }
+
+  // --- Wire ---
+  $('btnRefreshStatus').onclick = loadStatus;
+  $('btnReloadGroupsForUpload').onclick = loadGroups;
+  $('btnSyncGroups').onclick = syncGroups;
+  $('btnSyncGroups2').onclick = syncGroups;
+  $('groupSearch').addEventListener('input', () => renderGroupsTable(groupsCache));
+  $('groupFilter').addEventListener('input', () => renderGroupPick(groupsCache));
+  $('btnRefreshGroup').onclick = () => selectedGroupId && selectGroup(selectedGroupId, true);
+  $('btnExportGroupMembers').onclick = () => { if(selectedGroupId) window.open('/api/export/group-members.csv?group=' + encodeURIComponent(selectedGroupId), '_blank'); };
+  $('btnExportGroupInfo').onclick = () => { if(selectedGroupId) window.open('/api/export/group-info.csv?group=' + encodeURIComponent(selectedGroupId), '_blank'); };
+  $('btnUpload').onclick = uploadStory;
+  $('btnReloadHistory').onclick = loadHistory;
+  $('btnClearLog').onclick = () => { logEl.textContent=''; };
+  $('btnSearchContacts').onclick = () => loadContacts(true);
+  $('btnMoreContacts').onclick = () => loadContacts(false);
+  $('btnRefreshDb').onclick = refreshDatabase;
+  $('btnRefreshDb2').onclick = refreshDatabase;
+  $('btnLoadRecipients').onclick = loadRecipients;
+  $('recipientSearch').addEventListener('keydown', e => { if(e.key==='Enter') loadRecipients(); });
+  $('contactSearch').addEventListener('keydown', e => { if(e.key==='Enter') loadContacts(true); });
+
+  // --- Slide dashboard panel (hide/show) ---
+  const drawerEl = $('dashboardPanel');
+  function setPanelOpen(open, save = true){
+    document.body.classList.toggle('panel-open', open);
+    const btn = $('btnPanel');
+    if (btn) btn.setAttribute('aria-expanded', String(open));
+    if (drawerEl) drawerEl.setAttribute('aria-hidden', String(!open));
+    if (save) { try { localStorage.setItem('wa-panel-open', open ? '1' : '0'); } catch {} }
+  }
+  function togglePanel(force){
+    const isOpen = document.body.classList.contains('panel-open');
+    setPanelOpen(typeof force === 'boolean' ? force : !isOpen);
+  }
+  $('btnPanel')?.addEventListener('click', () => togglePanel());
+  $('btnClosePanel')?.addEventListener('click', () => setPanelOpen(false));
+  $('panelOverlay')?.addEventListener('click', () => setPanelOpen(false));
+  $('miniStatus')?.addEventListener('click', () => setPanelOpen(true));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setPanelOpen(false); });
+  try { if (localStorage.getItem('wa-panel-open') === '1') setPanelOpen(true, false); } catch {}
+
+  // init
+  addLog('[UI] Dashboard dimuat. Menghubungkan ke server...');
+  connectSSE();
+  loadStatus();
+  loadGroups();
+  loadHistory();
+  loadContacts(true);
+  loadRecipients();
+})();
+</script>
+</body>
+</html>
