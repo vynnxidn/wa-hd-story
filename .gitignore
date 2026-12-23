@@ -14,6 +14,7 @@ contacts_cache.json
 groups_cache.json
 history.json
 .wa-instance.lock
+*.csv
 
 # Temporary media
 temp_media/

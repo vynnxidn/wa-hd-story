@@ -2,9 +2,15 @@
 
 CLI tools untuk optimasi media (FFmpeg) lalu upload ke WhatsApp Story via Baileys (multi-device), plus manajemen kontak/grup dan riwayat Story.
 
-**v2** menambahkan **Web Dashboard brutalism biru** yang ter-bind langsung ke `index.mjs`: satu proses, satu koneksi WhatsApp, dipakai bareng terminal **dan** browser. Semua fitur CLI sekarang punya padanan di browser — semua pemilihan file & export lewat browser, tanpa dialog file sistem sama sekali.
+**v2** menambahkan **Web Dashboard brutalist sederhana (krem/hitam/kuning)** yang ter-bind langsung ke `index.mjs`: satu proses, satu koneksi WhatsApp, dipakai bareng terminal **dan** browser. Upload story adalah area terbesar di tengah layar, **Tag Grup ada di samping upload** (daftarnya dibatasi tingginya dan bisa di-scroll), dan panel-panel lain (status/QR, grup, log, riwayat, kontak, penerima, export) tinggal di dalam **panel dashboard geser** yang bisa dibuka/ditutup kapan saja. Semua fitur CLI punya padanan di browser — semua pemilihan file & export lewat browser, tanpa dialog file sistem sama sekali.
 
 > Clone: `https://github.com/vynnxidn/wa-hd-story.git`
+
+## Screenshot
+
+![Web UI WA HD Story](docs/screenshot.png)
+
+_Tampilan Web UI: Upload Story di tengah (dropzone besar, jenis media, caption, tombol Kirim Story) dengan kolom Tag Grup di sebelah kanannya. Panel lain dibuka lewat tombol "Panel Dashboard" di kanan atas._
 
 ---
 
@@ -169,8 +175,8 @@ Khusus pengguna Windows: kamu tidak perlu Git (kalau pakai cara ZIP) dan tidak p
 3. Kalau FFmpeg belum terinstall akan muncul `PERINGATAN` — itu bukan error fatal: upload gambar tetap bisa, install FFmpeg kapan saja lalu ulangi langkah 1 dari atas.
 4. **Pilih port:** jendela hitam akan menampilkan cek port (tersedia/sibuk) + menu pilihan. Ketik **`1`** lalu Enter untuk port default 3000 (atau `2` untuk port lain, `3` untuk mematikan Web UI), lalu ketik **`y`** saat ditanya "Apakah kamu yakin?". Kalau portnya sedang dipakai proses lain, kamu ditawari opsi eksplisit: **PAKSA** (proses pemilik port — PID + namanya ditampilkan — dihentikan setelah konfirmasi kedua, lalu port itu yang dipakai), pakai port bebas berikutnya (nomornya disebutkan), atau batal.
 5. Buka browser, ketik **http://localhost:3000** (sesuaikan dengan port yang kamu pilih) — atau di jendela hitam ketik **`17`** lalu Enter untuk membukanya otomatis.
-6. **Login pertama kali:** di Panel **03 Koneksi WhatsApp** akan tampil QR. Di HP: WhatsApp → **Perangkat Tertaut** → **Tautkan Perangkat** → scan QR itu. Berhasil kalau badge kanan atas berubah hijau **TERHUBUNG**. Login berikutnya tidak perlu scan lagi selama folder `auth_info/` tidak dihapus.
-7. **Upload story:** di Panel **01 Upload Story** — seret file (JPG/PNG/WEBP/MP4/dll) ke kotak biru, atau klik kotaknya lalu pilih file. Muncul preview → isi caption (boleh kosong) → centang grup yang mau di-tag (boleh kosong) → klik **Upload Story HD**. Tunggu sampai progress 100%. Video yang besar butuh waktu lebih lama karena dikonversi HD 1080×1920 dulu di komputer ini.
+6. **Login pertama kali:** buka **Panel Dashboard** (tombol kanan atas) → di Panel **03 Koneksi WhatsApp** akan tampil QR. Di HP: WhatsApp → **Perangkat Tertaut** → **Tautkan Perangkat** → scan QR itu. Berhasil kalau pill status di kanan atas berubah hijau **TERHUBUNG**. Login berikutnya tidak perlu scan lagi selama folder `auth_info/` tidak dihapus.
+7. **Upload story:** di **01 Upload Story** (tengah layar) — seret file (JPG/PNG/WEBP/MP4/dll) ke dropzone besar, atau klik kotaknya lalu pilih file → isi caption (boleh kosong) → centang grup yang mau di-tag di kolom **Tag Grup sebelah kanan upload** (boleh kosong) → klik **Kirim Story**. Tunggu sampai progress selesai. Video yang besar butuh waktu lebih lama karena dikonversi HD 1080×1920 dulu di komputer ini. Panel lain (koneksi/QR, grup, log, riwayat, kontak, penerima, export) ada di **Panel Dashboard** geser — buka pakai tombol di kanan atas.
 8. **Selesai memakai:** di jendela hitam pilih menu **`00`** lalu Enter (atau tekan `Ctrl+C`), atau cukup tutup jendelanya.
 
 #### Kalau ada masalah (arti pesan di jendela hitam)
@@ -223,7 +229,7 @@ node delete-story.js delete <index>
 
 | Panel | Isi |
 |-------|-----|
-| **01 Upload Story** | Dropzone drag-&-drop / klik pilih file, preview gambar/video, caption, tag grup (centang banyak), tombol Upload Story HD + progress. Video dikonversi HD 1080×1920 via FFmpeg; gambar JPG/PNG/WEBP dikirim apa adanya. |
+| **01 Upload Story** | Area utama di tengah layar: dropzone besar drag-&-drop / klik pilih file, pilihan Gambar/Video, caption, tombol Kirim Story + progress bar. **Tag Grup ada di kolom samping upload** (filter + daftar centang banyak, tingginya dibatasi 300px dan bisa di-scroll). Video dikonversi HD 1080×1920 via FFmpeg; gambar JPG/PNG/WEBP dikirim apa adanya. |
 | **02 Daftar Grup + Explorer** | Tabel semua grup — klik baris untuk detail (nama, ID, owner, tanggal dibuat, deskripsi, jumlah anggota), daftar anggota & role, tombol refresh dari WA, dan export CSV per-grup (anggota / info). |
 | **03 Koneksi WhatsApp** | Status terhubung/terputus, akun yang dipakai, dan QR untuk login/scan ulang. |
 | **04 Log Server** | Log aktivitas live (koneksi, sinkronisasi, upload, error). |
@@ -232,7 +238,7 @@ node delete-story.js delete <index>
 | **07 Penerima Story** | Daftar penerima story valid saat ini (kontak tersinkron + anggota grup, tanpa akun sendiri), dengan pencarian & export CSV. |
 | **08 Export Center** | Satu tempat untuk semua unduhan CSV: kontak, penerima, semua grup, semua anggota grup, riwayat — ditambah tombol Refresh Database & Sinkronisasi Grup. |
 
-Navigasi cepat di bawah statistik: Upload · Grup & Explorer · Kontak · Penerima Story · Riwayat · Export CSV.
+Panel **01 (Upload + Tag Grup)** selalu tampil di tengah. Panel **02–08** ada di dalam **Panel Dashboard geser** di kanan layar: buka dengan tombol **Panel Dashboard** di kanan atas (atau klik pill status koneksi), tutup dengan tombol Tutup, klik area di luar panel, atau tombol `Esc`. Status terakhir panel (terbuka/tertutup) diingat browser.
 
 ## API Web (untuk pengembangan)
 
@@ -271,7 +277,9 @@ wa-hd-story/
 ├── web-server.mjs   # Server HTTP bersama (API + SSE + static) + pemilih port & kunci instance
 ├── web.mjs          # Web UI standalone (npm run web) — alternatif
 ├── public/
-│   └── index.html   # Dashboard brutalism biru (semua panel)
+│   └── index.html   # Web UI brutalist: upload di tengah + Tag Grup di samping, panel lain di drawer geser
+├── docs/
+│   └── screenshot.png # Screenshot Web UI (ditampilkan di README bagian atas)
 ├── upload.js        # Upload video langsung (warisan v1)
 ├── upload-kg.js     # Upload gambar langsung (warisan v1)
 ├── delete-story.js  # Hapus story via CLI
@@ -321,3 +329,4 @@ Jangan commit atau repost ke GitHub folder `auth_info/`, `node_modules/`, dan da
 - **v1.0** — CLI interaktif (`index.mjs`), upload HD via FFmpeg + Baileys, manajemen kontak/grup, export CSV, riwayat & hapus story, script shell, dan uploader langsung `upload.js`/`upload-kg.js`.
 - **v2.0** — Web Dashboard brutalism biru ter-bind ke `index.mjs` (satu koneksi WA untuk CLI + browser): upload drag-&-drop tanpa dialog file sistem (terutama untuk Windows), QR di browser, Group Explorer, Database Kontak & Penerima Story di browser, Export Center semua CSV, Refresh Database, log live, `run.bat` untuk Windows, dan `web-server.mjs` sebagai layer HTTP bersama.
 - **v2.1** — Penyempurnaan operasional: dialog file sistem (zenity) dihapus total — pilih file & export semua lewat browser (menu CLI `01`/`02` membuka Panel 01, export browser masuk folder Downloads); pemilih port interaktif di CLI dengan cek sibuk + konfirmasi yakin + opsi **PAKSA** menghentikan pemilik port (Windows/Linux/macOS, hanya mode interaktif); kunci satu-instance `.wa-instance.lock` mencegah dua proses berebut `auth_info/` (penyebab loop connect/reconnect); siklus soket WA dibersihkan (soket lama di-`end()` sebelum yang baru, event soket basi diabaikan, shutdown SIGINT/SIGTERM bersih); sinkronisasi grup background dibuat diam (tidak menimpa menu CLI, sekali per proses, log hanya di Panel Log web); `run.bat` membersihkan port 3000 yang ditempati proses lama; `.gitignore` merapikan perlindungan file sesi, data pribadi, hasil export `*.csv`, dan lock file.
+- **v2.2** — Perombakan tampilan Web UI jadi brutalist sederhana (krem/hitam/kuning): Upload Story jadi area terbesar di tengah, Tag Grup pindah ke kolom di samping upload dengan tinggi daftar dibatasi (300px, bisa di-scroll), dan panel lain (status/QR, grup, log, riwayat, kontak, penerima, export) dipindah ke panel dashboard geser yang bisa dibuka/ditutup. Screenshot UI ditampilkan di README, dan `.gitignore` kini juga mengabaikan `*.csv` hasil export.
