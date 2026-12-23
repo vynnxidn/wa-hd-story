@@ -1,4 +1,4 @@
-# WA HD Story v2 — WhatsApp Story HD Uploader + Web Dashboard
+# WA HD Story v2 — Story HD Uploader + Web Dashboard
 
 CLI tools untuk optimasi media (FFmpeg) lalu upload ke WhatsApp Story via Baileys (multi-device), plus manajemen kontak/grup dan riwayat Story.
 
